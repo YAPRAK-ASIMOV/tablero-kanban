@@ -1,24 +1,55 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useKanbanStore } from '../stores/useKanbanStore'
 import TaskCard from './TaskCard.vue'
+import TaskModal from './TaskModal.vue'
 
 const props = defineProps({
   column: {
     type: Object,
     required: true
+  },
+  cardsList: {
+    type: Array,
+    default: null
   }
 })
 
 const store = useKanbanStore()
 
+const modalOpen = ref(false)
+const selectedTask = ref(null)
+
+const sourceCards = computed(() => {
+  return Array.isArray(props.cardsList) ? props.cardsList : store.cards
+})
+
 const cards = computed(() => {
-  return store.cards
-    .filter(card => card.columnId === props.column.id)
+  return sourceCards.value
+    .filter((card) => card.columnId === props.column.id)
     .sort((a, b) => a.order - b.order)
 })
 
 const totalCards = computed(() => cards.value.length)
+
+function openCreateModal() {
+  selectedTask.value = null
+  modalOpen.value = true
+}
+
+function openEditModal(card) {
+  selectedTask.value = { ...card }
+  modalOpen.value = true
+}
+
+function closeModal() {
+  modalOpen.value = false
+  selectedTask.value = null
+}
+
+function deleteTaskDirect(cardId) {
+  store.deleteCard(cardId)
+}
 
 function onDrop(event, targetId = null) {
   const cardId = event.dataTransfer.getData('text/plain')
@@ -30,13 +61,8 @@ function onDrop(event, targetId = null) {
     return
   }
 
-  const remaining = cards.value.filter(
-    card => card.id !== cardId
-  )
-
-  const index = remaining.findIndex(
-    card => card.id === targetId
-  )
+  const remaining = cards.value.filter((card) => card.id !== cardId)
+  const index = remaining.findIndex((card) => card.id === targetId)
 
   if (index !== -1) {
     store.reorderCards(cardId, index, props.column.id)
@@ -46,17 +72,38 @@ function onDrop(event, targetId = null) {
 
 <template>
   <section
-    class="kanban-column"
+    class="kanban-column glass-column-light"
     :class="column.id"
     @dragover.prevent
     @drop.prevent="onDrop($event)"
   >
     <div class="column-header">
-      <h2>{{ column.title }}</h2>
+      <div class="header-left">
+        <h2>{{ column.title }}</h2>
+        <span class="counter">{{ totalCards }}</span>
+      </div>
 
-      <span class="counter">
-        {{ totalCards }}
-      </span>
+      <button
+        type="button"
+        class="add-icon-btn"
+        :title="`Agregar actividad en ${column.title}`"
+        :aria-label="`Agregar actividad en ${column.title}`"
+        @click.stop="openCreateModal"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </button>
     </div>
 
     <div class="cards-container">
@@ -66,66 +113,153 @@ function onDrop(event, targetId = null) {
         @dragover.prevent
         @drop.stop.prevent="onDrop($event, card.id)"
       >
-        <TaskCard :card="card" />
+        <TaskCard
+          :card="card"
+          @edit="openEditModal"
+          @delete="deleteTaskDirect"
+        />
       </div>
 
       <p v-if="totalCards === 0" class="empty">
         No hay tareas
       </p>
     </div>
+
+    <TaskModal
+      :open="modalOpen"
+      :task="selectedTask"
+      :default-column-id="column.id"
+      @close="closeModal"
+    />
   </section>
 </template>
 
 <style scoped>
 .kanban-column {
-  background: #f1f5f9;
-  border-radius: 12px;
-  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(241, 245, 249, 0.56) 55%,
+    rgba(226, 232, 240, 0.48) 100%
+  );
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-top: 4px solid #64748b;
+  border-radius: 20px;
+  padding: 18px;
   min-height: 450px;
-  border-top: 5px solid #64748b;
+  box-shadow:
+    0 18px 36px -18px rgba(15, 23, 42, 0.24),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.kanban-column::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 85px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0)
+  );
+  pointer-events: none;
 }
 
 .por-hacer {
-  border-top-color: #64748b;
+  border-top-color: #0284c7;
 }
 
 .en-curso {
-  border-top-color: #f59e0b;
+  border-top-color: #d97706;
 }
 
 .hecho {
-  border-top-color: #22c55e;
+  border-top-color: #059669;
 }
 
 .column-header {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .column-header h2 {
-  font-size: 18px;
-  color: #1e293b;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  color: #0f172a;
   margin: 0;
 }
 
 .counter {
-  background: #e2e8f0;
-  color: #334155;
-  padding: 5px 12px;
-  border-radius: 20px;
-  font-weight: bold;
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.add-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0369a1;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow:
+    0 4px 12px -6px rgba(3, 105, 161, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.add-icon-btn:hover {
+  background: #0284c7;
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .cards-container {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 350px;
 }
 
 .empty {
-  color: #94a3b8;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.38);
+  border: 1px dashed rgba(15, 23, 42, 0.16);
+  border-radius: 14px;
   text-align: center;
-  padding: 20px;
+  padding: 24px 16px;
+  margin: 8px 0 0;
   font-size: 14px;
 }
 </style>
