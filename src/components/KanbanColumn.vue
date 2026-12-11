@@ -12,6 +12,10 @@ const props = defineProps({
   cardsList: {
     type: Array,
     default: null
+  },
+  isDark: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -73,7 +77,7 @@ function onDrop(event, targetId = null) {
 <template>
   <section
     class="kanban-column glass-column-light"
-    :class="column.id"
+    :class="[column.id, { 'is-dark': isDark }]"
     @dragover.prevent
     @drop.prevent="onDrop($event)"
   >
@@ -115,6 +119,7 @@ function onDrop(event, targetId = null) {
       >
         <TaskCard
           :card="card"
+          :is-dark="isDark"
           @edit="openEditModal"
           @delete="deleteTaskDirect"
         />
@@ -129,6 +134,7 @@ function onDrop(event, targetId = null) {
       :open="modalOpen"
       :task="selectedTask"
       :default-column-id="column.id"
+      :is-dark="isDark"
       @close="closeModal"
     />
   </section>
@@ -154,7 +160,21 @@ function onDrop(event, targetId = null) {
   box-shadow:
     0 18px 36px -18px rgba(15, 23, 42, 0.24),
     inset 0 1.5px 0 0 rgba(255, 255, 255, 0.9);
-  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.kanban-column.is-dark {
+  background: linear-gradient(
+    160deg,
+    rgba(15, 20, 32, 0.62) 0%,
+    rgba(10, 14, 23, 0.46) 55%,
+    rgba(8, 11, 19, 0.42) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-top-width: 4px;
+  box-shadow:
+    0 20px 40px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
 }
 
 .kanban-column::before {
@@ -168,6 +188,14 @@ function onDrop(event, targetId = null) {
     rgba(255, 255, 255, 0)
   );
   pointer-events: none;
+}
+
+.kanban-column.is-dark::before {
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0)
+  );
 }
 
 .por-hacer {
@@ -194,6 +222,10 @@ function onDrop(event, targetId = null) {
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
 }
 
+.is-dark .column-header {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
 .header-left {
   display: flex;
   align-items: center;
@@ -208,6 +240,10 @@ function onDrop(event, targetId = null) {
   margin: 0;
 }
 
+.is-dark .column-header h2 {
+  color: #f8fafc;
+}
+
 .counter {
   background: rgba(255, 255, 255, 0.78);
   color: #0f172a;
@@ -218,6 +254,12 @@ function onDrop(event, targetId = null) {
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
+}
+
+.is-dark .counter {
+  background: rgba(15, 23, 42, 0.62);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .add-icon-btn {
@@ -243,6 +285,20 @@ function onDrop(event, targetId = null) {
   transform: translateY(-1px);
 }
 
+.is-dark .add-icon-btn {
+  background: rgba(15, 23, 42, 0.62);
+  color: #38bdf8;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 4px 12px -6px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.is-dark .add-icon-btn:hover {
+  background: #0284c7;
+  color: #ffffff;
+}
+
 .cards-container {
   position: relative;
   z-index: 1;
@@ -261,5 +317,11 @@ function onDrop(event, targetId = null) {
   padding: 24px 16px;
   margin: 8px 0 0;
   font-size: 14px;
+}
+
+.is-dark .empty {
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.34);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
 }
 </style>
