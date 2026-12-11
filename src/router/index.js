@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import BoardView from '../views/BoardView.vue'
+import KanbanView from '../views/KanbanView.vue'
 
 const routes = [
   {
     path: '/',
     name: 'board',
-    component: BoardView
+    component: KanbanView
   }
 ]
 
