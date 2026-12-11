@@ -14,12 +14,24 @@ const props = defineProps({
   defaultColumnId: {
     type: String,
     default: 'por-hacer'
+  },
+  isDark: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['close'])
 
 const store = useKanbanStore()
+
+const PRESET_LABELS = [
+  { name: 'Frontend', color: '#0284c7' },
+  { name: 'Backend', color: '#7c3aed' },
+  { name: 'Infraestructura', color: '#0d9488' },
+  { name: 'Bug', color: '#dc2626' },
+  { name: 'Documentación', color: '#d97706' }
+]
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
 
@@ -32,18 +44,77 @@ const form = reactive({
   subtitle: '',
   createdAt: todayStr(),
   assignee: '',
+  labels: [],
   comments: [],
   attachments: []
 })
 
+const customLabelName = ref('')
+const customLabelColor = ref('#ec4899')
 const newCommentText = ref('')
 const newCommentAuthor = ref('Jesús Cuevas')
+
+function normalizeLabelKey(name = '') {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+}
+
+function isLabelSelected(labelName) {
+  const target = normalizeLabelKey(labelName)
+  return form.labels.some((item) => normalizeLabelKey(item.name) === target)
+}
+
+function togglePresetLabel(preset) {
+  const target = normalizeLabelKey(preset.name)
+  const exists = form.labels.some((item) => normalizeLabelKey(item.name) === target)
+
+  if (exists) {
+    form.labels = form.labels.filter((item) => normalizeLabelKey(item.name) !== target)
+  } else {
+    form.labels.push({
+      name: preset.name,
+      color: preset.color
+    })
+  }
+}
+
+function addCustomLabel() {
+  const cleanName = customLabelName.value.trim()
+  if (!cleanName) return
+
+  const target = normalizeLabelKey(cleanName)
+  const existingIndex = form.labels.findIndex((item) => normalizeLabelKey(item.name) === target)
+
+  if (existingIndex !== -1) {
+    form.labels[existingIndex] = {
+      name: cleanName,
+      color: customLabelColor.value
+    }
+  } else {
+    form.labels.push({
+      name: cleanName,
+      color: customLabelColor.value
+    })
+  }
+
+  customLabelName.value = ''
+}
+
+function removeLabel(labelName) {
+  const target = normalizeLabelKey(labelName)
+  form.labels = form.labels.filter((item) => normalizeLabelKey(item.name) !== target)
+}
 
 watch(
   () => [props.open, props.task, props.defaultColumnId],
   ([isOpen]) => {
     if (!isOpen) return
 
+    customLabelName.value = ''
+    customLabelColor.value = '#ec4899'
     newCommentText.value = ''
 
     if (props.task) {
@@ -55,6 +126,9 @@ watch(
       form.subtitle = props.task.subtitle || ''
       form.createdAt = props.task.createdAt || todayStr()
       form.assignee = props.task.assignee || ''
+      form.labels = Array.isArray(props.task.labels)
+        ? props.task.labels.map((l) => ({ ...l }))
+        : []
       form.comments = Array.isArray(props.task.comments)
         ? props.task.comments.map((c) => ({ ...c }))
         : []
@@ -70,6 +144,7 @@ watch(
       form.subtitle = ''
       form.createdAt = todayStr()
       form.assignee = ''
+      form.labels = []
       form.comments = []
       form.attachments = []
     }
@@ -140,6 +215,7 @@ function saveTask() {
     subtitle: form.subtitle,
     createdAt: form.createdAt,
     assignee: form.assignee,
+    labels: form.labels,
     comments: form.comments,
     attachments: form.attachments
   }
@@ -163,7 +239,7 @@ function handleDelete() {
 <template>
   <Teleport to="body">
     <div v-if="open" class="modal-backdrop" @click.self="emit('close')">
-      <div class="modal-panel" role="dialog" aria-modal="true">
+      <div class="modal-panel" :class="{ 'is-dark': isDark }" role="dialog" aria-modal="true">
         <div class="modal-header">
           <div>
             <span class="modal-tag">Gestión de tarjeta</span>
@@ -176,12 +252,11 @@ function handleDelete() {
             aria-label="Cerrar modal"
             @click="emit('close')"
           >
-            ✕
+            ×
           </button>
         </div>
 
         <form class="modal-body" @submit.prevent="saveTask">
-          <!-- Campos principales solicitados -->
           <div class="field">
             <label for="task-title">Título *</label>
             <input
@@ -224,7 +299,76 @@ function handleDelete() {
             </div>
           </div>
 
-          <!-- Opciones complementarias tipo Planner -->
+          <!-- Etiquetas de color asignables -->
+          <div class="section-box">
+            <label>Etiquetas de color ({{ form.labels.length }})</label>
+
+            <div class="preset-labels">
+              <button
+                v-for="preset in PRESET_LABELS"
+                :key="preset.name"
+                type="button"
+                class="preset-chip"
+                :class="{ 'is-selected': isLabelSelected(preset.name) }"
+                :style="{
+                  '--tag-color': preset.color
+                }"
+                @click="togglePresetLabel(preset)"
+              >
+                <span class="color-dot" :style="{ backgroundColor: preset.color }" />
+                <span>{{ preset.name }}</span>
+              </button>
+            </div>
+
+            <div class="custom-label-row">
+              <input
+                v-model="customLabelName"
+                type="text"
+                placeholder="Nueva etiqueta personalizada..."
+                @keydown.enter.prevent="addCustomLabel"
+              />
+              <input
+                v-model="customLabelColor"
+                type="color"
+                class="color-picker"
+                title="Elegir color de etiqueta"
+                aria-label="Elegir color de etiqueta"
+              />
+              <button
+                type="button"
+                class="mini-btn"
+                @click="addCustomLabel"
+              >
+                Agregar
+              </button>
+            </div>
+
+            <div v-if="form.labels.length" class="selected-labels-list">
+              <span
+                v-for="lbl in form.labels"
+                :key="lbl.name"
+                class="active-label-pill"
+                :style="{
+                  backgroundColor: `${lbl.color}22`,
+                  borderColor: lbl.color,
+                  color: isDark ? '#f8fafc' : '#0f172a'
+                }"
+              >
+                <span class="color-dot" :style="{ backgroundColor: lbl.color }" />
+                <span>{{ lbl.name }}</span>
+                <button
+                  type="button"
+                  class="remove-label-btn"
+                  aria-label="Quitar etiqueta"
+                  @click="removeLabel(lbl.name)"
+                >
+                  ×
+                </button>
+              </span>
+            </div>
+            <p v-else class="hint">Sin etiquetas asignadas.</p>
+          </div>
+
           <div class="grid-3">
             <div class="field">
               <label for="task-progress">Progreso / columna</label>
@@ -275,7 +419,6 @@ function handleDelete() {
             />
           </div>
 
-          <!-- Adjuntar documentos -->
           <div class="section-box">
             <div class="section-top">
               <label for="task-files">Documentos adjuntos ({{ form.attachments.length }})</label>
@@ -297,10 +440,10 @@ function handleDelete() {
                   :download="file.name"
                   class="file-link"
                 >
-                  📎 {{ file.name }} <small>({{ formatSize(file.size) }})</small>
+                  {{ file.name }} <small>({{ formatSize(file.size) }})</small>
                 </a>
                 <span v-else class="file-link">
-                  📎 {{ file.name }} <small>({{ formatSize(file.size) }})</small>
+                  {{ file.name }} <small>({{ formatSize(file.size) }})</small>
                 </span>
                 <button
                   type="button"
@@ -314,7 +457,6 @@ function handleDelete() {
             <p v-else class="hint">Sin documentos adjuntos.</p>
           </div>
 
-          <!-- Comentarios -->
           <div class="section-box">
             <label>Comentarios ({{ form.comments.length }})</label>
 
@@ -422,6 +564,19 @@ function handleDelete() {
     inset 0 1.5px 0 0 rgba(255, 255, 255, 1);
 }
 
+.modal-panel.is-dark {
+  color: #f8fafc;
+  background: linear-gradient(
+    160deg,
+    rgba(15, 20, 32, 0.78),
+    rgba(10, 14, 23, 0.68)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 26px 54px -16px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -429,6 +584,10 @@ function handleDelete() {
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.is-dark .modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 
 .modal-tag {
@@ -439,10 +598,18 @@ function handleDelete() {
   color: #0369a1;
 }
 
+.is-dark .modal-tag {
+  color: #38bdf8;
+}
+
 .modal-header h2 {
   margin: 4px 0 0;
   font-size: 20px;
   color: #0f172a;
+}
+
+.is-dark .modal-header h2 {
+  color: #f8fafc;
 }
 
 .close-btn {
@@ -454,6 +621,13 @@ function handleDelete() {
   border-radius: 10px;
   cursor: pointer;
   font-weight: 700;
+  font-size: 16px;
+}
+
+.is-dark .close-btn {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
 }
 
 .modal-body {
@@ -475,10 +649,16 @@ function handleDelete() {
   color: #1e293b;
 }
 
+.is-dark .field label,
+.is-dark .section-box > label {
+  color: #e2e8f0;
+}
+
 .field input,
 .field select,
 .field textarea,
-.comment-composer input {
+.comment-composer input,
+.custom-label-row input[type='text'] {
   width: 100%;
   box-sizing: border-box;
   padding: 9px 12px;
@@ -490,12 +670,129 @@ function handleDelete() {
   outline: none;
 }
 
+.is-dark .field input,
+.is-dark .field select,
+.is-dark .field textarea,
+.is-dark .comment-composer input,
+.is-dark .custom-label-row input[type='text'] {
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.is-dark .field select option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus,
-.comment-composer input:focus {
+.comment-composer input:focus,
+.custom-label-row input[type='text']:focus {
   border-color: #0284c7;
   background: #ffffff;
+}
+
+.is-dark .field input:focus,
+.is-dark .field select:focus,
+.is-dark .field textarea:focus,
+.is-dark .comment-composer input:focus,
+.is-dark .custom-label-row input[type='text']:focus {
+  border-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.preset-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.modal-panel.is-dark .preset-chip {
+  color: #f1f5f9;
+  background: rgba(15, 23, 42, 0.58);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.preset-chip.is-selected {
+  border-color: var(--tag-color);
+  background: color-mix(in srgb, var(--tag-color) 20%, transparent);
+}
+
+.color-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.custom-label-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.custom-label-row input[type='text'] {
+  flex: 1;
+}
+
+.color-picker {
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+}
+
+.modal-panel.is-dark .color-picker {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.7);
+}
+
+.selected-labels-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.active-label-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.remove-label-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
 }
 
 .grid-3 {
@@ -520,6 +817,11 @@ function handleDelete() {
   gap: 8px;
 }
 
+.is-dark .section-box {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
 .section-top {
   display: flex;
   justify-content: space-between;
@@ -537,6 +839,12 @@ function handleDelete() {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.is-dark .mini-btn {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
 }
 
 .comment-composer {
@@ -576,6 +884,12 @@ function handleDelete() {
   font-size: 13px;
 }
 
+.is-dark .file-item,
+.is-dark .comment-item {
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
 .comment-item {
   flex-wrap: wrap;
 }
@@ -588,10 +902,18 @@ function handleDelete() {
   color: #475569;
 }
 
+.is-dark .comment-meta {
+  color: #94a3b8;
+}
+
 .comment-text {
   margin: 0;
   flex: 1;
   color: #0f172a;
+}
+
+.is-dark .comment-text {
+  color: #f1f5f9;
 }
 
 .file-link {
@@ -601,6 +923,10 @@ function handleDelete() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.is-dark .file-link {
+  color: #7dd3fc;
 }
 
 .tiny-del {
@@ -614,10 +940,19 @@ function handleDelete() {
   cursor: pointer;
 }
 
+.is-dark .tiny-del {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
 .hint {
   margin: 0;
   font-size: 12px;
   color: #64748b;
+}
+
+.is-dark .hint {
+  color: #94a3b8;
 }
 
 .sr-only-input {
@@ -637,6 +972,10 @@ function handleDelete() {
   margin-top: 6px;
   padding-top: 12px;
   border-top: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.is-dark .modal-footer {
+  border-top-color: rgba(255, 255, 255, 0.12);
 }
 
 .footer-right {
@@ -667,10 +1006,22 @@ function handleDelete() {
   border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
+.is-dark .btn-secondary {
+  background: rgba(30, 41, 59, 0.75);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 .btn-danger {
   background: rgba(220, 38, 38, 0.14);
   color: #b91c1c;
   border: 1px solid rgba(220, 38, 38, 0.3);
+}
+
+.is-dark .btn-danger {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
 }
 
 @media (max-width: 640px) {
