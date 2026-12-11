@@ -5,6 +5,10 @@ const props = defineProps({
   card: {
     type: Object,
     required: true
+  },
+  isDark: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -61,7 +65,7 @@ function handleDelete(event) {
 <template>
   <article
     class="task-card"
-    :class="{ overdue: isOverdue }"
+    :class="{ overdue: isOverdue, 'is-dark': isDark }"
     :draggable="isDraggable"
     @dragstart="onDragStart"
   >
@@ -90,7 +94,7 @@ function handleDelete(event) {
           aria-label="Editar tarjeta"
           @click="handleEdit"
         >
-          ✏️
+          Editar
         </button>
         <button
           type="button"
@@ -99,9 +103,25 @@ function handleDelete(event) {
           aria-label="Eliminar tarjeta"
           @click="handleDelete"
         >
-          🗑️
+          ×
         </button>
       </div>
+    </div>
+
+    <div v-if="card.labels?.length" class="labels-row">
+      <span
+        v-for="lbl in card.labels"
+        :key="lbl.name"
+        class="label-tag"
+        :style="{
+          backgroundColor: `${lbl.color || '#0284c7'}22`,
+          borderColor: lbl.color || '#0284c7',
+          color: isDark ? '#f8fafc' : '#0f172a'
+        }"
+      >
+        <span class="label-dot" :style="{ backgroundColor: lbl.color || '#0284c7' }" />
+        <span>{{ lbl.name }}</span>
+      </span>
     </div>
 
     <h3>{{ card.title }}</h3>
@@ -109,9 +129,13 @@ function handleDelete(event) {
     <p v-if="card.description" class="desc">{{ card.description }}</p>
 
     <div class="meta-row">
-      <span v-if="card.assignee" class="pill">👤 {{ card.assignee }}</span>
-      <span v-if="card.comments?.length" class="pill">💬 {{ card.comments.length }}</span>
-      <span v-if="card.attachments?.length" class="pill">📎 {{ card.attachments.length }}</span>
+      <span v-if="card.assignee" class="pill">{{ card.assignee }}</span>
+      <span v-if="card.comments?.length" class="pill">
+        Comentarios: {{ card.comments.length }}
+      </span>
+      <span v-if="card.attachments?.length" class="pill">
+        Adjuntos: {{ card.attachments.length }}
+      </span>
     </div>
 
     <div class="dates">
@@ -120,7 +144,7 @@ function handleDelete(event) {
     </div>
 
     <span v-if="isOverdue" class="warning">
-      ⚠️ Tarea vencida
+      Tarea vencida
     </span>
   </article>
 </template>
@@ -140,7 +164,16 @@ function handleDelete(event) {
   box-shadow:
     0 8px 20px -10px rgba(15, 23, 42, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 1);
-  transition: transform 0.15s ease, box-shadow 0.2s ease;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.task-card.is-dark {
+  background: rgba(15, 20, 32, 0.62);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 10px 24px -10px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .task-card:hover {
@@ -154,7 +187,7 @@ function handleDelete(event) {
 .planner-ribbon {
   position: absolute;
   top: -3px;
-  right: 0px;
+  right: 112px;
   width: 24px;
   height: 34px;
   border-radius: 3px 3px 0 0;
@@ -200,9 +233,19 @@ function handleDelete(event) {
   color: #15803d;
 }
 
+.is-dark .prio-baja {
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
+}
+
 .prio-media {
   background: rgba(2, 132, 199, 0.16);
   color: #0369a1;
+}
+
+.is-dark .prio-media {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
 }
 
 .prio-alta {
@@ -210,9 +253,44 @@ function handleDelete(event) {
   color: #a16207;
 }
 
+.is-dark .prio-alta {
+  background: rgba(250, 204, 21, 0.2);
+  color: #fde047;
+}
+
 .prio-urgente {
   background: rgba(220, 38, 38, 0.18);
   color: #b91c1c;
+}
+
+.is-dark .prio-urgente {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+.labels-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.label-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.label-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
 
 .card-actions {
@@ -226,18 +304,41 @@ function handleDelete(event) {
   border: 1px solid rgba(15, 23, 42, 0.12);
   background: rgba(255, 255, 255, 0.85);
   border-radius: 8px;
-  padding: 4px 7px;
-  font-size: 12px;
-  line-height: 1;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #334155;
   cursor: pointer;
+}
+
+.is-dark .action-btn {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
 }
 
 .action-btn:hover {
   background: #ffffff;
 }
 
+.is-dark .action-btn:hover {
+  background: rgba(51, 65, 85, 0.9);
+}
+
+.action-btn--del {
+  font-size: 13px;
+  padding: 3px 7px;
+}
+
 .action-btn--del:hover {
   background: rgba(239, 68, 68, 0.18);
+  color: #b91c1c;
+}
+
+.is-dark .action-btn--del:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
 }
 
 .task-card h3 {
@@ -247,6 +348,10 @@ function handleDelete(event) {
   color: #0f172a;
 }
 
+.is-dark .task-card h3 {
+  color: #f8fafc;
+}
+
 .subtitle {
   margin: 0 0 6px;
   font-size: 13px;
@@ -254,10 +359,18 @@ function handleDelete(event) {
   color: #0369a1;
 }
 
+.is-dark .subtitle {
+  color: #38bdf8;
+}
+
 .desc {
   margin: 0 0 8px;
   font-size: 13px;
   color: #475569;
+}
+
+.is-dark .desc {
+  color: #cbd5e1;
 }
 
 .meta-row {
@@ -277,6 +390,12 @@ function handleDelete(event) {
   color: #334155;
 }
 
+.is-dark .pill {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
 .dates {
   display: flex;
   justify-content: space-between;
@@ -286,9 +405,18 @@ function handleDelete(event) {
   font-size: 11px;
 }
 
+.is-dark .dates {
+  color: #94a3b8;
+}
+
 .overdue {
   border-left: 4px solid #ef4444;
   background: rgba(254, 242, 242, 0.85);
+}
+
+.task-card.is-dark.overdue {
+  border-left: 4px solid #ef4444;
+  background: rgba(69, 10, 10, 0.52);
 }
 
 .warning {
@@ -297,5 +425,9 @@ function handleDelete(event) {
   font-size: 12px;
   font-weight: 700;
   margin-top: 8px;
+}
+
+.is-dark .warning {
+  color: #fca5a5;
 }
 </style>
